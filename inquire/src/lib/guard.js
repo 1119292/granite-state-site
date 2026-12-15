@@ -40,25 +40,39 @@ function hitHash(key) {
   return createHash("sha256").update(key).digest("hex").slice(0, 32);
 }
 
-async function recentHits(ipHash) {
-  const rows = await sql(
-    "select count(*)::int as n from rate_hits where ip_hash = $1 and created_at > now() - interval '1 hour'",
-    [ipHash],
-  );
-  return rows[0]?.n ?? 0;
-}
-
 export async function rateLimit(request, email) {
   const keys = [networkKey(request)];
   const sender = String(email || "").trim().toLowerCase();
   if (sender) keys.push(`mail:${sender}`);
-  const hashes = keys.map(hitHash);
-  for (const ipHash of hashes) {
-    if ((await recentHits(ipHash)) >= 8) return false;
-  }
-  for (const ipHash of hashes) {
-    await sql("insert into rate_hits (ip_hash) values ($1)", [ipHash]);
-  }
+  const hashes = [...new Set(keys.map(hitHash))].sort();
+  // One locked statement: a burst cannot all pass the count before any hit is recorded.
+  const rows = await sql(
+    `with keys as (
+       select unnest($1::text[]) as ip_hash
+     ),
+     held as (
+       select pg_advisory_xact_lock(hashtext(ip_hash)) as locked
+       from (select ip_hash from keys order by ip_hash) ordered
+     ),
+     gate as (
+       select coalesce(bool_and(
+         (
+           select count(*) from rate_hits r
+           where r.ip_hash = k.ip_hash
+             and r.created_at > now() - interval '1 hour'
+         ) < 8
+       ), false) as allowed
+       from keys k
+       where (select count(*) from held) = (select count(*) from keys)
+     )
+     insert into rate_hits (ip_hash)
+     select k.ip_hash from keys k
+     cross join gate
+     where gate.allowed
+     returning ip_hash`,
+    [hashes],
+  );
+  if (rows.length !== hashes.length) return false;
   await sql("delete from rate_hits where created_at < now() - interval '2 hours'");
   return true;
 }
