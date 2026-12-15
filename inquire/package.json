@@ -1,0 +1,16 @@
+{
+  "name": "granite-inquire",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1 -p 4311",
+    "build": "next build && node scripts/migrate.mjs",
+    "start": "next start -H 0.0.0.0 -p ${PORT:-4311}"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.2.17",
+    "next": "^15.5.0",
+    "pg": "^8.13.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  }
+}
