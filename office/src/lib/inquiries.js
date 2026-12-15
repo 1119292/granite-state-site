@@ -53,8 +53,25 @@ async function call(path, options) {
   }
 }
 
+const OFFICE = { "x-granite-client": "office" };
+
+function readInbox() {
+  return call("api/inquiries", { method: "GET", headers: OFFICE });
+}
+
+let registered = null;
+
+function registerOnce() {
+  if (process.env.NEXT_PHASE === "phase-production-build" || !token()) {
+    registered ??= Promise.resolve();
+    return registered;
+  }
+  registered ??= call("api/inquiries/setup", { method: "POST", headers: OFFICE });
+  return registered;
+}
+
 export function fetchInquiries() {
-  return call("api/inquiries", { method: "GET" });
+  return registerOnce().then(() => readInbox());
 }
 
 export function updateInquiry(id, status) {

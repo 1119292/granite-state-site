@@ -18,13 +18,33 @@ const pool = new Pool({
   ssl: databaseUrl.includes(".render.com") ? { rejectUnauthorized: true } : undefined,
 });
 
-function tokenOk(header) {
-  const expected = (process.env.INQUIRY_SYNC_TOKEN || "").trim();
-  if (!expected) return false;
-  const got = (header || "").startsWith("Bearer ") ? header.slice(7).trim() : "";
-  const a = createHash("sha256").update(got).digest();
-  const b = createHash("sha256").update(expected).digest();
-  return timingSafeEqual(a, b);
+function bearer(header) {
+  const value = header || "";
+  return value.startsWith("Bearer ") ? value.slice(7).trim() : "";
+}
+
+function digest(value) {
+  return createHash("sha256").update(value).digest();
+}
+
+async function storedKey() {
+  const rows = await pool.query("select token_hash from inbox_key where id = 1");
+  return rows.rows[0]?.token_hash || "";
+}
+
+async function tokenOk(header) {
+  const got = bearer(header);
+  if (!got) return false;
+  const stored = await storedKey();
+  const actual = digest(got);
+  if (stored) {
+    const expected = Buffer.from(stored, "hex");
+    return expected.length === actual.length && timingSafeEqual(actual, expected);
+  }
+  const envToken = (process.env.INQUIRY_SYNC_TOKEN || "").trim();
+  if (!envToken) return false;
+  const expected = digest(envToken);
+  return expected.length === actual.length && timingSafeEqual(actual, expected);
 }
 
 function networkKey(req) {
@@ -112,6 +132,20 @@ async function migrate() {
       created_at timestamptz not null default now()
     )
   `);
+  await pool.query(`
+    create table if not exists inbox_key (
+      id integer primary key,
+      token_hash text not null,
+      registered_at timestamptz not null default now(),
+      last_read_at timestamptz,
+      reader text not null default ''
+    )
+  `);
+}
+
+async function configured() {
+  if (await storedKey()) return true;
+  return Boolean((process.env.INQUIRY_SYNC_TOKEN || "").trim());
 }
 
 async function allowSend(client, ipHash) {
@@ -194,9 +228,39 @@ async function handlePost(req, res) {
   return asJson ? send(res, 200, { ok: true }) : redirect(res, "1");
 }
 
+async function handleSetup(req, res) {
+  const got = bearer(req.headers.authorization);
+  if (got.length < 32) return send(res, 401, { error: "unauthorized" });
+  const client = await pool.connect();
+  try {
+    await client.query("begin");
+    await client.query("select pg_advisory_xact_lock(hashtext('inbox-setup'))");
+    const existing = await client.query("select id from inbox_key where id = 1");
+    if (existing.rows.length) {
+      await client.query("rollback");
+      return send(res, 409, { error: "closed" });
+    }
+    await client.query(
+      "insert into inbox_key (id, token_hash, reader) values (1, $1, $2)",
+      [digest(got).toString("hex"), String(req.headers["x-granite-client"] || "").slice(0, 20)],
+    );
+    await client.query("commit");
+    return send(res, 200, { ok: true });
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function handleList(req, res) {
-  if (!(process.env.INQUIRY_SYNC_TOKEN || "").trim()) return send(res, 503, { error: "not_configured" });
-  if (!tokenOk(req.headers.authorization)) return send(res, 401, { error: "unauthorized" });
+  if (!(await configured())) return send(res, 503, { error: "not_configured" });
+  if (!(await tokenOk(req.headers.authorization))) return send(res, 401, { error: "unauthorized" });
+  await pool.query(
+    "update inbox_key set last_read_at = now(), reader = $1 where id = 1",
+    [String(req.headers["x-granite-client"] || "").slice(0, 20)],
+  );
   const result = await pool.query(
     "select id, name, email, message, status, created_at from inquiries order by created_at desc",
   );
@@ -204,8 +268,8 @@ async function handleList(req, res) {
 }
 
 async function handleDelete(req, res) {
-  if (!(process.env.INQUIRY_SYNC_TOKEN || "").trim()) return send(res, 503, { error: "not_configured" });
-  if (!tokenOk(req.headers.authorization)) return send(res, 401, { error: "unauthorized" });
+  if (!(await configured())) return send(res, 503, { error: "not_configured" });
+  if (!(await tokenOk(req.headers.authorization))) return send(res, 401, { error: "unauthorized" });
   const read = await readBody(req);
   if (read.tooLarge || read.invalid || !read.bytes) return send(res, 400, { error: "invalid" });
   let body;
@@ -222,8 +286,8 @@ async function handleDelete(req, res) {
 }
 
 async function handleStatus(req, res) {
-  if (!(process.env.INQUIRY_SYNC_TOKEN || "").trim()) return send(res, 503, { error: "not_configured" });
-  if (!tokenOk(req.headers.authorization)) return send(res, 401, { error: "unauthorized" });
+  if (!(await configured())) return send(res, 503, { error: "not_configured" });
+  if (!(await tokenOk(req.headers.authorization))) return send(res, 401, { error: "unauthorized" });
   const read = await readBody(req);
   if (read.tooLarge || read.invalid || !read.bytes) return send(res, 400, { error: "invalid" });
   let body;
@@ -249,6 +313,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === "GET" && url.pathname === "/healthz") return send(res, 200, "ok");
     if (req.method === "POST" && url.pathname === "/api/inquiries") return await handlePost(req, res);
+    if (req.method === "POST" && url.pathname === "/api/inquiries/setup") return await handleSetup(req, res);
     if (req.method === "GET" && url.pathname === "/api/inquiries") return await handleList(req, res);
     if (req.method === "POST" && url.pathname === "/api/inquiries/status") return await handleStatus(req, res);
     if (req.method === "POST" && url.pathname === "/api/inquiries/delete") return await handleDelete(req, res);
