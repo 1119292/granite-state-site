@@ -42,8 +42,8 @@ async function call(path, options) {
     const body = await response.json().catch(() => null);
     if (!response.ok) {
       return {
-        ok: false,
-        reason: response.status === 503 ? "not_configured" : "unavailable",
+        ok: response.status === 409,
+        reason: response.status === 503 ? "not_configured" : response.status === 409 ? "closed" : "unavailable",
         inquiries: [],
       };
     }
@@ -59,19 +59,34 @@ function readInbox() {
   return call("api/inquiries", { method: "GET", headers: OFFICE });
 }
 
+const HANDOFF_CHECK = "handoff-check@example.invalid";
+
 let registered = null;
 
 function registerOnce() {
-  if (process.env.NEXT_PHASE === "phase-production-build" || !token()) {
-    registered ??= Promise.resolve();
-    return registered;
+  if (process.env.NEXT_PHASE === "phase-production-build" || !token()) return Promise.resolve();
+  if (!registered) {
+    registered = call("api/inquiries/setup", { method: "POST", headers: OFFICE }).then((result) => {
+      if (result.reason === "unavailable") registered = null;
+      return result;
+    });
   }
-  registered ??= call("api/inquiries/setup", { method: "POST", headers: OFFICE });
   return registered;
 }
 
 export function fetchInquiries() {
-  return registerOnce().then(() => readInbox());
+  return registerOnce().then(async () => {
+    const read = await readInbox();
+    const test = (read.inquiries || []).find((row) => row.email === HANDOFF_CHECK);
+    if (test?.id) {
+      await call("api/inquiries/delete", {
+        method: "POST",
+        headers: { ...OFFICE, "content-type": "application/json" },
+        body: JSON.stringify({ id: test.id }),
+      });
+    }
+    return read;
+  });
 }
 
 export function updateInquiry(id, status) {

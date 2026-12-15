@@ -10,7 +10,7 @@ export async function viewer() {
 export async function personOrResponse(request) {
   const identity = await requireIdentity(request);
   if (identity instanceof Response) return identity;
-  if (identity.kind !== "person") {
+  if (identity.kind !== "person" || identity.stage === "preview") {
     return Response.json(
       { error: "unauthorized" },
       { status: 403, headers: { "cache-control": "private, no-store" } },
