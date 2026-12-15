@@ -1,0 +1,66 @@
+function baseUrl() {
+  return (process.env.INQUIRY_API_URL || "").trim().replace(/\/$/, "");
+}
+
+function token() {
+  return (process.env.INQUIRY_SYNC_TOKEN || "").trim();
+}
+
+function allowed(url) {
+  if (url.protocol === "https:") return true;
+  return (
+    (url.hostname === "127.0.0.1" || url.hostname === "localhost") &&
+    url.protocol === "http:"
+  );
+}
+
+async function call(path, options) {
+  const base = baseUrl();
+  const secret = token();
+  if (!base || !secret) return { ok: false, reason: "not_configured", inquiries: [] };
+  let url;
+  try {
+    url = new URL(path, `${base}/`);
+  } catch {
+    return { ok: false, reason: "bad_url", inquiries: [] };
+  }
+  if (!allowed(url)) return { ok: false, reason: "bad_url", inquiries: [] };
+  try {
+    const response = await fetch(url, {
+      ...options,
+      headers: {
+        authorization: `Bearer ${secret}`,
+        ...(options.headers || {}),
+      },
+      cache: "no-store",
+      redirect: "manual",
+      signal: AbortSignal.timeout(8000),
+    });
+    if (response.status >= 300 && response.status < 400) {
+      return { ok: false, reason: "bad_url", inquiries: [] };
+    }
+    const body = await response.json().catch(() => null);
+    if (!response.ok) {
+      return {
+        ok: false,
+        reason: response.status === 503 ? "not_configured" : "unavailable",
+        inquiries: [],
+      };
+    }
+    return { ok: true, reason: "", inquiries: body?.inquiries || [], body };
+  } catch {
+    return { ok: false, reason: "unavailable", inquiries: [] };
+  }
+}
+
+export function fetchInquiries() {
+  return call("api/inquiries", { method: "GET" });
+}
+
+export function updateInquiry(id, status) {
+  return call("api/inquiries/status", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id, status }),
+  });
+}
