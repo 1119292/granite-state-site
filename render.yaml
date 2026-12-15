@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: granite-inquiries
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    rootDir: inquiries
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: granite-inquiries
+          property: connectionString
+      - key: INQUIRY_SYNC_TOKEN
+        sync: false

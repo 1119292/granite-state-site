@@ -203,6 +203,24 @@ async function handleList(req, res) {
   return send(res, 200, { inquiries: result.rows });
 }
 
+async function handleDelete(req, res) {
+  if (!(process.env.INQUIRY_SYNC_TOKEN || "").trim()) return send(res, 503, { error: "not_configured" });
+  if (!tokenOk(req.headers.authorization)) return send(res, 401, { error: "unauthorized" });
+  const read = await readBody(req);
+  if (read.tooLarge || read.invalid || !read.bytes) return send(res, 400, { error: "invalid" });
+  let body;
+  try {
+    body = JSON.parse(read.bytes.toString("utf8"));
+  } catch {
+    return send(res, 400, { error: "invalid" });
+  }
+  const id = Number(body?.id);
+  if (!Number.isInteger(id) || id < 1) return send(res, 400, { error: "invalid" });
+  const result = await pool.query("delete from inquiries where id = $1 returning id", [id]);
+  if (!result.rows.length) return send(res, 404, { error: "not_found" });
+  return send(res, 200, { ok: true });
+}
+
 async function handleStatus(req, res) {
   if (!(process.env.INQUIRY_SYNC_TOKEN || "").trim()) return send(res, 503, { error: "not_configured" });
   if (!tokenOk(req.headers.authorization)) return send(res, 401, { error: "unauthorized" });
@@ -233,6 +251,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "POST" && url.pathname === "/api/inquiries") return await handlePost(req, res);
     if (req.method === "GET" && url.pathname === "/api/inquiries") return await handleList(req, res);
     if (req.method === "POST" && url.pathname === "/api/inquiries/status") return await handleStatus(req, res);
+    if (req.method === "POST" && url.pathname === "/api/inquiries/delete") return await handleDelete(req, res);
     return send(res, 404, { error: "not_found" });
   } catch (error) {
     console.error("request_failed");
