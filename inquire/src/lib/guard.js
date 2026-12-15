@@ -25,18 +25,75 @@ export function tokenOk(request) {
   return timingSafeEqual(a, b);
 }
 
-export async function rateLimit(request) {
-  const fwd = request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "unknown";
-  const ipHash = createHash("sha256").update(fwd).digest("hex").slice(0, 32);
+const MAX_BODY = 20000;
+
+// The nearest proxy appends the address it saw. The leftmost value is the one a visitor can set.
+function networkKey(request) {
+  const parts = (request.headers.get("x-forwarded-for") || "")
+    .split(",")
+    .map((part) => part.trim())
+    .filter(Boolean);
+  return parts.at(-1) || "unknown";
+}
+
+function hitHash(key) {
+  return createHash("sha256").update(key).digest("hex").slice(0, 32);
+}
+
+async function recentHits(ipHash) {
   const rows = await sql(
     "select count(*)::int as n from rate_hits where ip_hash = $1 and created_at > now() - interval '1 hour'",
     [ipHash],
   );
-  const n = rows[0]?.n ?? 0;
-  if (n >= 8) return false;
-  await sql("insert into rate_hits (ip_hash) values ($1)", [ipHash]);
+  return rows[0]?.n ?? 0;
+}
+
+export async function rateLimit(request, email) {
+  const keys = [networkKey(request)];
+  const sender = String(email || "").trim().toLowerCase();
+  if (sender) keys.push(`mail:${sender}`);
+  const hashes = keys.map(hitHash);
+  for (const ipHash of hashes) {
+    if ((await recentHits(ipHash)) >= 8) return false;
+  }
+  for (const ipHash of hashes) {
+    await sql("insert into rate_hits (ip_hash) values ($1)", [ipHash]);
+  }
   await sql("delete from rate_hits where created_at < now() - interval '2 hours'");
   return true;
+}
+
+export async function readLimitedBody(request, max = MAX_BODY) {
+  const declared = request.headers.get("content-length");
+  if (declared !== null && declared !== "") {
+    const len = Number(declared);
+    if (!Number.isFinite(len) || len < 0 || len > max) return { tooLarge: true };
+  }
+  if (!request.body) return { bytes: new Uint8Array() };
+  const reader = request.body.getReader();
+  const chunks = [];
+  let received = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      received += value.byteLength;
+      if (received > max) {
+        await reader.cancel().catch(() => {});
+        return { tooLarge: true };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { invalid: true };
+  }
+  const bytes = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { bytes };
 }
 
 export function clean(value, max) {

@@ -1,5 +1,5 @@
 import { sql } from "../../../lib/db";
-import { clean, corsHeaders, rateLimit, tokenOk, validEmail } from "../../../lib/guard";
+import { clean, corsHeaders, rateLimit, readLimitedBody, tokenOk, validEmail } from "../../../lib/guard";
 
 export const dynamic = "force-dynamic";
 
@@ -26,22 +26,24 @@ export async function GET(request) {
 
 export async function POST(request) {
   const cors = corsHeaders(request);
-  const len = Number(request.headers.get("content-length") || 0);
-  if (len > 20000) return json({ error: "too_large" }, 413, cors);
   const asJson = (request.headers.get("content-type") || "").includes("application/json");
+  const read = await readLimitedBody(request);
+  if (read.tooLarge) return json({ error: "too_large" }, 413, cors);
+  if (read.invalid) return invalid(asJson, cors);
   let name;
   let email;
   let message;
   let trap;
   try {
+    const text = new TextDecoder().decode(read.bytes);
     if (asJson) {
-      const body = await request.json();
+      const body = JSON.parse(text);
       name = body?.name;
       email = body?.email;
       message = body?.message;
       trap = body?.company_website;
     } else {
-      const form = await request.formData();
+      const form = new URLSearchParams(text);
       name = form.get("name");
       email = form.get("email");
       message = form.get("message");
@@ -55,7 +57,7 @@ export async function POST(request) {
   email = clean(email, 200);
   message = clean(message, 5000);
   if (!name || !validEmail(email) || !message) return invalid(asJson, cors);
-  if (!(await rateLimit(request))) {
+  if (!(await rateLimit(request, email))) {
     return asJson
       ? json({ error: "slow_down" }, 429, cors)
       : new Response(null, { status: 303, headers: { location: "/?sent=2", ...NO_STORE, ...cors } });
