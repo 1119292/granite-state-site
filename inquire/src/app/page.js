@@ -15,7 +15,7 @@ export default async function Page({ searchParams }) {
       {sent === "2" ? (
         <p className="card">
           Too many messages from this network. Wait an hour, or email{" "}
-          <a href="mailto:19fkr3wm@mail.grokbot.com">19fkr3wm@mail.grokbot.com</a>.
+          <a href="mailto:19fkr3wm+granitestate@mail.grokbot.com">19fkr3wm+granitestate@mail.grokbot.com</a>.
         </p>
       ) : null}
       <form method="post" action="/api/inquiries">
@@ -28,7 +28,7 @@ export default async function Page({ searchParams }) {
         </label>
         <button type="submit">Send</button>
       </form>
-      <p>Or email <a href="mailto:19fkr3wm@mail.grokbot.com">19fkr3wm@mail.grokbot.com</a>.</p>
+      <p>Or email <a href="mailto:19fkr3wm+granitestate@mail.grokbot.com">19fkr3wm+granitestate@mail.grokbot.com</a>.</p>
       <footer>© 2026 Granite State Automation, Derry, New Hampshire.</footer>
     </main>
   );
