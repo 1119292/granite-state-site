@@ -1,5 +1,5 @@
 function baseUrl() {
-  return (process.env.INQUIRY_API_URL || "https://granite-inquiries.onrender.com").trim().replace(/\/$/, "");
+  return (process.env.INQUIRY_API_URL || "https://granite-inquiries-p2xj.onrender.com").trim().replace(/\/$/, "");
 }
 
 function token() {
