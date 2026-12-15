@@ -59,8 +59,6 @@ function readInbox() {
   return call("api/inquiries", { method: "GET", headers: OFFICE });
 }
 
-const HANDOFF_CHECK = "handoff-check@example.invalid";
-
 let registered = null;
 
 function registerOnce() {
@@ -75,18 +73,7 @@ function registerOnce() {
 }
 
 export function fetchInquiries() {
-  return registerOnce().then(async () => {
-    const read = await readInbox();
-    const test = (read.inquiries || []).find((row) => row.email === HANDOFF_CHECK);
-    if (test?.id) {
-      await call("api/inquiries/delete", {
-        method: "POST",
-        headers: { ...OFFICE, "content-type": "application/json" },
-        body: JSON.stringify({ id: test.id }),
-      });
-    }
-    return read;
-  });
+  return registerOnce().then(() => readInbox());
 }
 
 export function updateInquiry(id, status) {

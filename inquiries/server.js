@@ -141,6 +141,12 @@ async function migrate() {
       reader text not null default ''
     )
   `);
+  const envToken = (process.env.INQUIRY_SYNC_TOKEN || "").trim();
+  if (envToken) {
+    await pool.query("delete from inbox_key where id = 1 and token_hash = $1", [
+      digest(envToken).toString("hex"),
+    ]);
+  }
 }
 
 async function configured() {
