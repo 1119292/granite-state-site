@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://granite-state-automation.onrender.com/sitemap.xml

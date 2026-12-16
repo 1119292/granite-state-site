@@ -1,3 +1,4 @@
+const { readOnlyOk } = require("./readonly");
 const { createHash, timingSafeEqual } = require("node:crypto");
 const http = require("node:http");
 const { Pool } = require("pg");
@@ -262,11 +263,13 @@ async function handleSetup(req, res) {
 
 async function handleList(req, res) {
   if (!(await configured())) return send(res, 503, { error: "not_configured" });
-  if (!(await tokenOk(req.headers.authorization))) return send(res, 401, { error: "unauthorized" });
-  await pool.query(
-    "update inbox_key set last_read_at = now(), reader = $1 where id = 1",
-    [String(req.headers["x-granite-client"] || "").slice(0, 20)],
-  );
+  if (!readOnlyOk(req.headers.authorization, process.env.INQUIRY_READONLY_SHA256)) {
+    if (!(await tokenOk(req.headers.authorization))) return send(res, 401, { error: "unauthorized" });
+    await pool.query(
+      "update inbox_key set last_read_at = now(), reader = $1 where id = 1",
+      [String(req.headers["x-granite-client"] || "").slice(0, 20)],
+    );
+  }
   const result = await pool.query(
     "select id, name, email, message, status, created_at from inquiries order by created_at desc",
   );

@@ -6,6 +6,9 @@
 <title>Granite State Automation | Websites for small NH businesses</title>
 <meta name="description" content="Simple, fixed-price websites for small New Hampshire businesses. One-page mobile websites from $300, refreshes from $265, Google Business Profile setup $189. Based in Derry, NH.">
 <meta name="theme-color" content="#23313a">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<link rel="canonical" href="https://granite-state-automation.onrender.com/">
+<meta property="og:url" content="https://granite-state-automation.onrender.com/">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Granite State Automation">
 <meta property="og:description" content="Fixed-price websites for small New Hampshire businesses. Based in Derry, NH.">
@@ -48,6 +51,11 @@ form.inquiry input,form.inquiry textarea{display:block;width:100%;font:inherit;m
 footer{background:#1d2428;color:#e9e9e4;padding:2rem 0;font-size:.95rem}footer a{color:#fff}
 @media (max-width:560px){.btn.ghost{margin:.6rem 0 0}body{font-size:16px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;padding:1rem 0}
+details p{max-width:65ch;margin:0 0 1rem;color:var(--mut)}
+.includes{padding-left:1.3rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr));gap:.5rem 2rem}
+.includes li::marker{color:#996200}
 </style>
 </head>
 <body>
@@ -55,7 +63,7 @@ footer{background:#1d2428;color:#e9e9e4;padding:2rem 0;font-size:.95rem}footer a
 <header class="site">
 <div class="wrap nav">
 <a class="brand" href="#top"><svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true" focusable="false"><rect width="36" height="36" rx="8" fill="#f2a900"/><path d="M6 25c4-9 8-9 12-4s8 4 12-5v14H6z" fill="#111111"/></svg><span>Granite State Automation</span></a>
-<nav aria-label="Main"><ul><li><a href="#services">Services</a></li><li><a href="#process">How it works</a></li><li><a href="#contact">Contact</a></li></ul></nav>
+<nav aria-label="Main"><ul><li><a href="#services">Services</a></li><li><a href="#process">How it works</a></li><li><a href="#faq">FAQ</a></li><li><a href="#about">About</a></li><li><a href="#contact">Contact</a></li></ul></nav>
 </div>
 </header>
 <main id="main">
@@ -83,6 +91,15 @@ footer{background:#1d2428;color:#e9e9e4;padding:2rem 0;font-size:.95rem}footer a
 <p>Ongoing small updates and upkeep for your site, so it stays current.</p><a class="btn card-btn" href="mailto:19fkr3wm+granitestate@mail.grokbot.com?subject=Website%20inquiry:%20Monthly%20maintenance&amp;body=Hi%2C%20I%27d%20like%20a%20quote.%0D%0A%0D%0ABusiness%20name:%0D%0AWhat%20you%20do:%0D%0ACurrent%20website%20(if%20any):%0D%0APhone%20(optional):%0D%0AAnything%20else:">Ask about maintenance</a></article>
 </div>
 <p class="note">Domain name and hosting are paid for directly by you, and we help you set them up under your own account.</p>
+<h3>What every site includes</h3>
+<ul class="includes">
+<li>A mobile layout that adapts to larger screens</li>
+<li>Contact information and a map link</li>
+<li>Basic on-page SEO with a page title and description</li>
+<li>Lightweight pages for fast loading</li>
+<li>Full ownership of your domain and content</li>
+<li>One round of changes before launch</li>
+</ul>
 </div></section>
 
 <section id="process" class="band"><div class="wrap">
@@ -96,12 +113,30 @@ footer{background:#1d2428;color:#e9e9e4;padding:2rem 0;font-size:.95rem}footer a
 </ol>
 </div></section>
 
-<section id="about"><div class="wrap">
-<h2>About</h2>
-<p class="lead">Granite State Automation is a sole proprietorship run by Evan Grasso in Derry, New Hampshire. It builds simple websites for small local businesses around the state.</p>
+<section id="faq"><div class="wrap">
+<h2>FAQ</h2>
+<details><summary>How long will my site take?</summary>
+<p>We aim to send your first preview about 5 business days after we receive your deposit and all your materials. Timing can vary. After you review the preview, we make your changes before launch.</p></details>
+<details><summary>What do I need to provide?</summary>
+<p>Send your business name, services, hours, contact details and location or service area. Include any logo, photos and wording you want us to use.</p></details>
+<details><summary>Who owns the domain and hosting account?</summary>
+<p>You do. We help you register the domain and set up hosting in your own account. You pay the providers directly and keep control of your content.</p></details>
+<details><summary>How does payment work?</summary>
+<p>We invoice you for half to start and the balance when you approve the work. The exact amounts for each website option are in <a href="#services">Services and prices</a>.</p></details>
+<details><summary>What if I need changes after launch?</summary>
+<p>Optional maintenance covers small updates for $75/month. For a one-time change, email us for a quote.</p></details>
+<details><summary>Do you offer ongoing marketing?</summary>
+<p>We offer a one-time Google Business Profile setup for $189. We don’t manage ongoing marketing campaigns.</p></details>
 </div></section>
 
-<section id="contact" class="band"><div class="wrap">
+<section id="about" class="band"><div class="wrap">
+<h2>About</h2>
+<p class="lead">Granite State Automation is a sole proprietorship run by Evan Grasso in Derry, New Hampshire. It builds simple websites for small local businesses around the state.</p>
+<h3>Who it is for</h3>
+<p class="lead">We work with small businesses in Derry and across southern NH, including tradespeople, shops, salons, restaurants and other service providers. We also work remotely with businesses throughout New Hampshire.</p>
+</div></section>
+
+<section id="contact"><div class="wrap">
 <h2>Contact</h2>
 <p class="lead">Questions or ready to start? Send a note and you will get a reply with next steps.</p>
 <p id="sent" class="note" hidden></p>
@@ -126,7 +161,7 @@ if (note.textContent) note.hidden = false;
 </div></section>
 </main>
 <footer><div class="wrap">
-<p><strong>Privacy:</strong> This site uses no cookies, no analytics and no tracking. If you email us or use the inquiry form, we use your message only to reply to you.</p>
+<p><strong>Privacy:</strong> This site uses no cookies, no analytics and no tracking. If you email us or use the inquiry form, we use your message only to reply to you. Email us any time to have your message deleted.</p>
 <p>&copy; 2026 Evan Grasso, Granite State Automation</p>
 </div></footer>
 </body>
